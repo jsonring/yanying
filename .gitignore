@@ -1,0 +1,21 @@
+# 运行产物与日志
+server.log
+*.log
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地临时文件
+*.tmp
+_doc_new.md
+_readme_tmp.md

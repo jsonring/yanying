@@ -1,0 +1,447 @@
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>言影 · 本地数字人口播台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+         background:#f5f6f8; color:#1c1e21; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin:0 0 4px; }
+  .sub { color:#6b7280; font-size:13px; margin-bottom:22px; }
+  .card { background:#fff; border-radius:14px; padding:22px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:18px; }
+  label { display:block; font-size:13px; font-weight:600; margin-bottom:7px; color:#374151; }
+  input[type=file] { width:100%; padding:10px; border:1px dashed #cbd5e1; border-radius:10px; background:#fafbfc; font-size:13px; }
+  textarea { width:100%; min-height:110px; padding:12px; border:1px solid #dfe3e8; border-radius:10px;
+             font-size:14px; line-height:1.6; resize:vertical; font-family:inherit; }
+  select { width:100%; padding:10px; border:1px solid #dfe3e8; border-radius:10px; font-size:13px; background:#fff; }
+  .row { display:flex; gap:14px; margin-top:16px; }
+  .row > div { flex:1; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .tab { flex:1; text-align:center; padding:11px 8px; border:1px solid #dfe3e8; border-radius:10px;
+         font-size:13px; cursor:pointer; color:#4b5563; background:#fafbfc; user-select:none; }
+  .tab.on { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; font-weight:600; }
+  .pane { display:none; }
+  .pane.on { display:block; }
+  .recbox { border:1px dashed #cbd5e1; border-radius:12px; padding:14px; background:#fafbfc; }
+  button.rec { width:100%; padding:12px; border:0; border-radius:10px; background:#ef4444; color:#fff;
+               font-size:14px; font-weight:600; cursor:pointer; }
+  button.rec:disabled { background:#d1d5db; color:#6b7280; cursor:not-allowed; }
+  button.ghost { width:100%; padding:10px; border:1px solid #dfe3e8; border-radius:10px; background:#fff;
+                 color:#374151; font-size:13px; cursor:pointer; margin-top:8px; }
+  video.playback { width:100%; border-radius:10px; background:#000; margin-top:12px; display:none; }
+  .livewrap { position:relative; display:none; margin-top:12px; }
+  .livewrap.show { display:block; }
+  .livewrap img { display:block; width:100%; border-radius:10px; background:#0b0b0b; }
+  .livewrap video { display:block; width:100%; border-radius:10px; background:#0b0b0b; }
+  .recbadge { position:absolute; top:10px; left:10px; background:rgba(239,68,68,.92); color:#fff;
+              font-size:12px; font-weight:700; padding:4px 10px; border-radius:20px; letter-spacing:.5px; }
+  .reclive { position:absolute; left:0; right:0; bottom:0; padding:6px 10px 8px; border-radius:0 0 10px 10px;
+             background:linear-gradient(transparent,rgba(0,0,0,.65)); color:#fff; font-size:12px; }
+  .frameguide { position:absolute; left:50%; top:16%; width:34%; padding-bottom:44%; transform:translateX(-50%);
+                border:2px dashed rgba(255,255,255,.55); border-radius:46% / 38%; pointer-events:none; }
+  .timer { font-size:13px; color:#6b7280; margin-top:10px; text-align:center; }
+  .timer.run { color:#ef4444; font-weight:700; }
+  button.go { width:100%; margin-top:20px; padding:13px; border:0; border-radius:10px;
+              background:#2563eb; color:#fff; font-size:15px; font-weight:600; cursor:pointer; }
+  button.go:disabled { background:#9ca3af; cursor:not-allowed; }
+  .bar { height:6px; background:#e5e7eb; border-radius:4px; overflow:hidden; margin-top:16px; display:none; }
+  .bar > i { display:block; height:100%; width:0; background:#2563eb; transition:width .4s; }
+  #msg { margin-top:12px; font-size:13px; color:#374151; min-height:20px; }
+  .ok { color:#059669 !important; }
+  .err { color:#dc2626 !important; }
+  video#player { width:100%; border-radius:12px; margin-top:14px; background:#000; }
+  a.dl { display:inline-block; margin-top:12px; font-size:13px; color:#2563eb; }
+  .hint { font-size:12px; color:#9ca3af; margin-top:8px; line-height:1.7; }
+  .banner { display:none; margin-top:12px; padding:12px 14px; border-radius:10px;
+            background:#fef2f2; border:1px solid #fecaca; color:#991b1b; font-size:12.5px; line-height:1.7; white-space:pre-wrap; }
+  .banner.show { display:block; }
+  .toplink { float:right; font-size:12.5px; color:#2563eb; cursor:pointer; margin-top:4px; }
+  .vtabs { display:flex; gap:6px; margin-bottom:8px; }
+  .vtab { flex:1; text-align:center; padding:7px; font-size:12px; border:1px solid #dfe3e8;
+          border-radius:8px; background:#fafbfc; color:#6b7280; cursor:pointer; }
+  .vtab.on { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; font-weight:600; }
+  .vlist { display:flex; flex-direction:column; gap:8px; margin-bottom:8px; }
+  .vitem { border:1px solid #e5e7eb; border-radius:10px; padding:8px 10px; background:#fff; }
+  .vhead { display:flex; align-items:center; gap:8px; font-size:13px; }
+  .vhead b { flex:1; font-weight:600; }
+  .vhead span { color:#9ca3af; font-size:11.5px; }
+  .vhead a { color:#dc2626; font-size:12px; cursor:pointer; }
+  .vitem audio { width:100%; height:30px; margin-top:6px; }
+  .vitem.sel { border-color:#2563eb; box-shadow:0 0 0 2px #dbeafe; }
+  #voiceForm input[type=text] { width:100%; padding:9px; border:1px solid #dfe3e8; border-radius:9px;
+                                font-size:13px; margin-bottom:8px; }
+  .empty { font-size:12.5px; color:#9ca3af; padding:10px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>言影 · 本地数字人口播台</h1>
+  <div class="sub">YanYing · 人像视频 + 文案，本地 GPU 生成对口型视频 · 录制由系统直采，不需要浏览器摄像头权限</div>
+
+  <div class="card">
+    <label>1. 人像视频</label>
+    <div class="tabs">
+      <div class="tab on" data-mode="upload">上传本地文件</div>
+      <div class="tab" data-mode="camera">摄像头录制</div>
+    </div>
+
+    <div class="pane on" id="pane-upload">
+      <input type="file" id="video" accept="video/*">
+      <div class="hint">支持 mp4 / mov / webm / mkv，服务端会自动转成 25fps h264 标准格式。</div>
+    </div>
+
+    <div class="pane" id="pane-camera">
+      <div class="recbox">
+        <button class="rec" id="btnRec">开始录制（最长 10 秒）</button>
+        <button class="ghost" id="btnReset" style="display:none">重新录制</button>
+        <div class="livewrap" id="liveln1">
+          <img id="live1" alt="实时画面">
+          <div class="frameguide"></div>
+          <div class="recbadge">● 录制中</div>
+          <div class="reclive">把脸放进虚线框里，别贴边</div>
+        </div>
+        <video class="playback" id="playback" controls playsinline></video>
+        <div class="timer" id="timer">未开始</div>
+      </div>
+      <div class="hint">由系统直接调用摄像头录制（dshow），和浏览器权限无关。点开始后会弹出实时画面（约 0.3 秒延迟），对着它调整到脸在画面中间，10 秒自动结束。</div>
+    </div>
+
+    <div class="banner" id="banner"><span id="bannerText"></span></div>
+
+    <div style="margin-top:18px">
+      <label>2. 要说的话</label>
+      <textarea id="text" placeholder="在这里粘贴文案，建议 20 秒以内，太长会很慢…"></textarea>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>音色</label>
+        <div class="vtabs">
+          <div class="vtab on" id="vtabBuiltin">内置音色</div>
+          <div class="vtab" id="vtabClone">我的音色（克隆）</div>
+        </div>
+        <div id="builtinBox">
+          <select id="voice">__VOICES__</select>
+          <div class="hint">内置音色只能选上面这些固定发音人（含东北话、陕西话、粤语、台湾腔）。
+          河南话等其它方言，免费通道没有发音人 —— 切到「我的音色」录一段方言说话，克隆出来的配音会带着这个口音。</div>
+        </div>
+        <div id="cloneBox" style="display:none">
+          <div class="vlist" id="voiceList"></div>
+          <button class="ghost" id="btnAddVoice">＋ 新增音色（上传音频 / 录一段）</button>
+          <div id="voiceForm" style="display:none;margin-top:10px">
+            <input type="text" id="voiceName" placeholder="给音色起个名字，比如「我自己」">
+            <input type="file" id="voiceFile" accept="audio/*,video/*">
+            <button class="ghost" id="btnMicRec">用麦克风录 8 秒</button>
+            <div class="timer" id="micTimer">未开始</div>
+            <button class="ghost" id="btnSaveVoice" style="background:#2563eb;color:#fff;border-color:#2563eb">保存音色</button>
+          </div>
+          <div class="hint">参考音频 5~15 秒最合适，一个人说话、安静环境、不要有背景音乐。也可以上传一段有说话声的视频，会自动抽音轨。</div>
+        </div>
+      </div>
+      <div>
+        <label>语速</label>
+        <select id="rate">
+          <option value="-15%">慢一点（-15%）</option>
+          <option value="-5%">稍慢（-5%）</option>
+          <option value="+0%" selected>正常</option>
+          <option value="+10%">稍快（+10%）</option>
+          <option value="+20%">快（+20%）</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="go" id="go">开始生成</button>
+    <div class="bar" id="bar"><i></i></div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card" id="result" style="display:none">
+    <label>生成结果</label>
+    <video id="player" controls></video>
+    <a class="dl" id="dl" href="#" download>下载视频</a>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX_SEC = 10;
+let mode = 'upload';
+const recId = { camera: null };
+let busy = false;
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  if (busy) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.pane').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  mode = t.dataset.mode;
+  $('pane-' + mode).classList.add('on');
+  $('banner').classList.remove('show');
+});
+
+
+// ---------- 音色：内置 / 我的音色 ----------
+let voiceMode = 'builtin';
+let curVoice = null;      // 当前选中的克隆音色 id
+let micRecId = null;
+const voiceCache = [];
+
+async function loadVoices() {
+  let r;
+  try { r = await (await fetch('/api/voices')).json(); } catch (e) { return; }
+  voiceCache.length = 0;
+  r.voices.forEach(v => voiceCache.push(v));
+  renderVoices();
+}
+
+function renderVoices() {
+  const box = $('voiceList');
+  box.innerHTML = '';
+  if (!voiceCache.length) {
+    box.innerHTML = '<div class="empty">还没有自己的音色，点下面新增一个。</div>';
+    return;
+  }
+  voiceCache.forEach(v => {
+    const d = document.createElement('div');
+    d.className = 'vitem' + (curVoice === v.id ? ' sel' : '');
+    d.innerHTML = '<div class="vhead"><b>' + v.name + '</b><span>' + v.seconds + ' 秒</span>' +
+                  '<a data-del="' + v.id + '">删除</a></div>' +
+                  '<audio controls preload="none" src="/voices/' + v.id + '.wav"></audio>';
+    d.onclick = e => {
+      if (e.target.dataset.del) return;
+      if (e.target.tagName === 'AUDIO' || e.target.closest('audio')) return;
+      curVoice = v.id;
+      renderVoices();
+    };
+    const del = d.querySelector('[data-del]');
+    del.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm('删掉音色「' + v.name + '」？')) return;
+      await fetch('/api/voices/' + v.id, { method: 'DELETE' });
+      if (curVoice === v.id) curVoice = null;
+      loadVoices();
+    };
+    box.appendChild(d);
+  });
+}
+
+$('vtabBuiltin').onclick = () => {
+  voiceMode = 'builtin';
+  $('vtabBuiltin').classList.add('on'); $('vtabClone').classList.remove('on');
+  $('builtinBox').style.display = 'block'; $('cloneBox').style.display = 'none';
+};
+$('vtabClone').onclick = () => {
+  voiceMode = 'clone';
+  $('vtabClone').classList.add('on'); $('vtabBuiltin').classList.remove('on');
+  $('builtinBox').style.display = 'none'; $('cloneBox').style.display = 'block';
+  loadVoices();
+};
+
+$('btnAddVoice').onclick = () => {
+  const f = $('voiceForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+};
+
+$('btnMicRec').onclick = async () => {
+  const t = $('micTimer');
+  t.className = 'timer run';
+  t.textContent = '正在录音…';
+  $('btnMicRec').disabled = true;
+  let r;
+  try { r = await (await fetch('/api/record-audio?seconds=8', { method: 'POST' })).json(); }
+  catch (e) { r = { error: String(e) }; }
+  $('btnMicRec').disabled = false;
+  t.className = 'timer';
+  if (r.error) { t.textContent = '录音失败'; showBanner(r.error); return; }
+  micRecId = r.id;
+  t.textContent = '录好了（' + r.seconds + ' 秒），可以保存音色';
+};
+
+$('btnSaveVoice').onclick = async () => {
+  const name = $('voiceName').value.trim();
+  const f = $('voiceFile').files[0];
+  if (!f && !micRecId) return showBanner('先选一段音频，或者用麦克风录一段');
+  const fd = new FormData();
+  fd.append('name', name || '我的音色');
+  if (f) fd.append('audio', f, f.name);
+  if (micRecId && !f) fd.append('rec_id', micRecId);
+  $('btnSaveVoice').disabled = true;
+  $('btnSaveVoice').textContent = '保存中…（首次会慢一点）';
+  let r;
+  try { r = await (await fetch('/api/voices', { method: 'POST', body: fd })).json(); }
+  catch (e) { r = { error: String(e) }; }
+  $('btnSaveVoice').disabled = false;
+  $('btnSaveVoice').textContent = '保存音色';
+  if (r.error) return showBanner(r.error);
+  micRecId = null;
+  $('voiceName').value = ''; $('voiceFile').value = '';
+  $('voiceForm').style.display = 'none';
+  $('micTimer').textContent = '未开始';
+  $('banner').classList.remove('show');
+  curVoice = r.id;
+  loadVoices();
+};
+
+function ui(kind) {
+  return { rec: $('btnRec'), reset: $('btnReset'), timer: $('timer'), play: $('playback'),
+           livewrap: $('liveln1'), live: $('live1') };
+}
+
+function showBanner(text) {
+  $('bannerText').textContent = text;
+  $('banner').classList.add('show');
+}
+
+async function startRecording(kind) {
+  const u = ui(kind);
+  if (busy) return;
+  busy = true;
+  recId[kind] = null;
+  u.play.style.display = 'none';
+  u.play.src = '';
+  u.reset.style.display = 'none';
+  u.livewrap.classList.add('show');
+  u.live.removeAttribute('src');
+  u.rec.disabled = true;
+  u.timer.className = 'timer run';
+  u.timer.textContent = '正在启动摄像头…';
+  $('banner').classList.remove('show');
+
+  let r;
+  try {
+    r = await (await fetch('/api/record?mode=' + kind, { method: 'POST' })).json();
+  } catch (e) {
+    busy = false; u.rec.disabled = false; u.timer.className = 'timer';
+    u.timer.textContent = '';
+    return showBanner('启动录制失败：' + e);
+  }
+  if (r.error) {
+    busy = false; u.rec.disabled = false; u.timer.className = 'timer';
+    u.timer.textContent = '录制失败';
+    return showBanner(r.error);
+  }
+
+  const id = r.id, t0 = Date.now();
+  // 实时画面：直接抓录制进程正在写的快照帧，约 0.3 秒一帧，有轻微延迟
+  const snapIv = setInterval(() => {
+    const url = '/api/rec-snap?id=' + id + '&t=' + Date.now();
+    const pre = new Image();
+    pre.onload = () => { if (busy) u.live.src = url; };
+    pre.src = url;
+  }, 320);
+  const iv = setInterval(async () => {
+    let s;
+    try { s = await (await fetch('/api/rec-status?id=' + id)).json(); } catch (e) { return; }
+    const el = (Date.now() - t0) / 1000;
+    if (s.state === 'recording') {
+      const left = Math.max(0, MAX_SEC - el);
+      u.timer.textContent = '录制中… 剩余 ' + left.toFixed(1) + 's';
+    } else if (s.state === 'done') {
+      clearInterval(iv);
+      clearInterval(snapIv);
+      busy = false;
+      u.rec.disabled = false;
+      u.timer.className = 'timer';
+      u.timer.textContent = '录制完成，先预览一下再生成';
+      recId[kind] = id;
+      u.play.src = '/recs/' + s.file + '?t=' + Date.now();
+      u.play.style.display = 'block';
+      u.reset.style.display = 'block';
+      u.livewrap.classList.remove('show');
+    } else if (s.state === 'error') {
+      clearInterval(iv);
+      clearInterval(snapIv);
+      u.livewrap.classList.remove('show');
+      busy = false;
+      u.rec.disabled = false;
+      u.timer.className = 'timer';
+      u.timer.textContent = '录制失败';
+      showBanner(s.error || '录制失败');
+    }
+  }, 500);
+}
+
+$('btnRec').onclick = () => startRecording('camera');
+
+function resetUI(kind) {
+  const u = ui(kind);
+  recId[kind] = null;
+  u.play.style.display = 'none';
+  u.play.src = '';
+  u.reset.style.display = 'none';
+  u.livewrap.classList.remove('show');
+  u.timer.textContent = '未开始';
+  $('banner').classList.remove('show');
+}
+$('btnReset').onclick = () => resetUI('camera');
+
+$('go').onclick = async () => {
+  const text = $('text').value.trim();
+  if (!text) return setMsg('文案不能为空', true);
+
+  const fd = new FormData();
+  if (mode === 'upload') {
+    const f = $('video').files[0];
+    if (!f) return setMsg('先选一个人像视频', true);
+    fd.append('video', f, f.name);
+  } else {
+    if (!recId[mode]) return setMsg('先录一段视频', true);
+    fd.append('rec_id', recId[mode]);
+  }
+  fd.append('text', text);
+  if (voiceMode === 'clone') {
+    if (!curVoice) return setMsg('先选一个你自己的音色（没有就点「新增音色」）', true);
+    fd.append('voice', 'clone:' + curVoice);
+  } else {
+    fd.append('voice', $('voice').value);
+  }
+  fd.append('rate', $('rate').value);
+
+  $('go').disabled = true;
+  $('result').style.display = 'none';
+  $('bar').style.display = 'block';
+  $('bar').firstElementChild.style.width = '3%';
+  setMsg('提交中…');
+
+  let r;
+  try {
+    r = await (await fetch('/api/generate', { method: 'POST', body: fd })).json();
+  } catch (e) {
+    $('go').disabled = false;
+    return setMsg('请求失败：' + e, true);
+  }
+  if (r.error) { $('go').disabled = false; return setMsg(r.error, true); }
+
+  const id = r.id, t0 = Date.now();
+  const iv = setInterval(async () => {
+    const s = await (await fetch('/api/status?id=' + id)).json();
+    const secs = Math.round((Date.now() - t0) / 1000);
+    $('bar').firstElementChild.style.width = Math.min(95, 5 + s.progress * 0.9) + '%';
+    setMsg((s.stage || '处理中') + ' · 已用 ' + secs + ' 秒');
+    if (s.state === 'done') {
+      clearInterval(iv);
+      $('bar').firstElementChild.style.width = '100%';
+      $('go').disabled = false;
+      setMsg('完成，用时 ' + s.elapsed + ' 秒', false, 'ok');
+      $('player').src = '/files/' + s.file;
+      $('dl').href = '/files/' + s.file;
+      $('dl').setAttribute('download', s.file);
+      $('result').style.display = 'block';
+    } else if (s.state === 'error') {
+      clearInterval(iv);
+      $('go').disabled = false;
+      setMsg('失败：' + s.error, true);
+    }
+  }, 2000);
+};
+
+function setMsg(t, isErr, cls) {
+  const m = $('msg');
+  m.textContent = t;
+  m.className = cls || (isErr ? 'err' : '');
+}
+</script>
+</body>
+</html>
