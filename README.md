@@ -1,340 +1,164 @@
 # 言影 YanYing・本地数字人口播台
 
-一句话：**一段有人脸的视频 + 一段文案 → 选个音色 → 出一段嘴型对得上的说话视频**，全流程在本机跑，不调用云端接口。
+一段有人脸的视频 + 一段文案 → 选个音色 → 出一段嘴型对得上的说话视频。全流程本机跑，不调云端接口。
 
-
-
-* 后端：Flask（`app.py`），默认端口 **7860**
-
-* 对口型：**LatentSync 1.5**（字节开源）
-
-* 配音：**IndexTTS-2**（零样本音色克隆）+ edge-tts（内置音色）
-
-* 界面：单页 `index.html`，不需要前端构建
+对口型用 **LatentSync 1.5**，配音用 **IndexTTS-2**（零样本克隆）+ edge-tts，界面是单页 Flask，端口 7860。
 
 
 
 ***
 
-## 一、最低配置要求
+## 一、安装：把下面整段复制给 WorkBuddy / 豆包
 
-
-
-| 项    | 最低                                             | 建议                                                  |
-| ---- | ---------------------------------------------- | --------------------------------------------------- |
-| 操作系统 | Windows 10 21H2 / Windows 11（需支持 WSL2）         | Windows 11 23H2 以上                                  |
-| CPU  | x86\_64 4 核                                    | 6 核以上                                               |
-| 内存   | 16GB                                           | 32GB                                                |
-| 显卡   | NVIDIA 独显，显存 **≥10GB**（只做对口型）要做克隆配音则 **≥14GB** | 16GB 显存单卡（如 RTX 4060 Ti 16G / 4070 Ti SUPER / 4080） |
-| 显卡驱动 | 支持 CUDA 12.x（版本 ≥535）                          | 最新的 Studio / Game Ready 驱动                          |
-| 硬盘   | 40GB 可用空间                                      | SSD，60GB 以上                                         |
-| 其它   | 可选摄像头（录制素材用）；内置音色需联网                           | —                                                   |
-
-显存不足 14GB 时，克隆配音会自动退回 CPU 合成（`CUDA_VISIBLE_DEVICES=""`），能出结果但慢，3 秒音频约 100 秒；对口型仍然必须用 GPU。显存 8GB 及以下的卡跑不动 LatentSync 1.5。
-
-
-
-***
-
-## 二、能力边界
-
-
-
-| 能做                         | 不能做                       |
-| -------------------------- | ------------------------- |
-| 用现成视频或摄像头录一段画面，换嘴型说任意台词    | 从一张照片生成动作、表情、手势（没有图生视频模型） |
-| 13 种内置发音人，或用 5\~15 秒样本克隆音色 | 改变人物长相、服装、背景（原视频是什么就是什么）  |
-| 摄像头直接录制素材（服务端采集），不需要浏览器权限  | 多人画面只处理最大的那张脸             |
-
-人物长什么样、做什么动作，**完全取决于你喂进去的素材**。想让人物抬手、比心，得先有一段他抬手的视频。
-
-
-
-***
-
-## 三、目录约定（先看懂这一节）
-
-本项目**不要求装在某一个固定盘符**，但目录之间必须保持相对关系。推荐把四样东西放在同一个工作目录下：
+> 用法：新建一个对话，把下面代码块里的内容
+>
+> **整段粘贴**
+>
+> 发出去，让 AI 按步骤装完并自检。全程约 40~60 分钟，主要时间花在下模型（约 9GB）。
 
 
 
 ```
-工作目录\\
+请在本机（Windows 10/11 + WSL2 Ubuntu-22.04 + NVIDIA 显卡）安装并跑通开源项目「言影 YanYing」（本地数字人口播：人像视频 + 文案 → 对口型成片）。严格按下面步骤执行，每步做完先验证再做下一步，遇到错误先读日志定位，不要跳过验证。
 
-├── yanying\        ← 本仓库（前后端、启动脚本）
+【最终目录结构】四样东西放在同一个工作目录下（下文统一记为 \<WORK>）：
 
-├── LatentSync\     对口型项目的源码 + 权重
+&#x20; \<WORK>/yanying/        本项目代码（Flask 后端 + index.html 前端 + 启动脚本）
 
-├── models\         IndexTTS-2 / sd-vae-ft-mse / HF 缓存
+&#x20; \<WORK>/LatentSync/     对口型项目源码 + 权重
 
-└── ui\_data\        运行数据，首次启动自动创建
-```
+&#x20; \<WORK>/models/         IndexTTS-2 / sd-vae-ft-mse / HF 缓存
 
-下文所有路径都用相对写法：`../LatentSync`、`../models/IndexTTS-2`，表示**与本项目&#x20;**`yanying`**&#x20;同级**。
+&#x20; \<WORK>/ui\_data/        运行数据（首次启动自动创建，不用手建）
 
-> 如果换了位置，不用改文档，但
->
-> **要改代码里的 6 个路径常量**
->
-> （见第五节末尾的对照表）和 
->
-> `LatentSync/run.sh`
->
->  里的 
->
-> `REPO`
->
-> 。
+【步骤 1｜环境检查】
 
+1.1 wsl --status 确认已装 WSL2；wsl -d Ubuntu-22.04 -u root -- bash -lc "nvidia-smi" 必须能看到显卡型号与显存。
 
+1.2 显存要求：只做对口型 ≥10GB；要用克隆音色 ≥14GB。少于 10GB 直接告诉我跑不了，不要硬装。
 
-***
+1.3 磁盘至少留 40GB。确认 \<WORK> 所在盘符（下文 WSL 里写作 /mnt/<盘符>）。
 
-## 四、项目自身结构
+【步骤 2｜放代码】
 
+2.1 在 \<WORK> 下执行：git clone https://github.com/jsonring/yanying.git yanying
 
+2.2 确认 \<WORK>/yanying/app.py、index.html、serve.sh、tts\_daemon.py、patches/ 都在。
 
-```
-yanying\\
+&#x20;   注意：代码按「yanying 的上一级就是工作目录」自动推导路径，所以不要改目录层级。
 
-├── 启动.bat            双击这个启动（内部调 启动.ps1）
+【步骤 3｜对口型环境（venv: lipsync）】
 
-├── 启动.ps1            探 7860 → 没起就拉 serve.sh → 打开浏览器
+wsl -d Ubuntu-22.04 -u root -- bash -lc "
 
-├── serve.sh            WSL 内拉起后端，含 binfmt 互操作兜底
+&#x20; apt -y install python3.10 python3.10-venv libgl1 libglib2.0-0 git ffmpeg
 
-├── app.py              后端：Flask 路由、任务队列、ffmpeg 调用、路径常量
+&#x20; python3.10 -m venv /root/venvs/lipsync
 
-├── index.html          前端页面，改样式 / 交互只动这个
+&#x20; /root/venvs/lipsync/bin/pip install -U pip
 
-├── tts\_daemon.py       IndexTTS-2 克隆合成入口（--once 一次性调用）
+&#x20; /root/venvs/lipsync/bin/pip install torch==2.8.0 torchvision==0.23.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
 
-├── t2v.ps1             命令行：文字 → 成片
+"
 
-├── lipsync.ps1         命令行：已有配音 → 对口型
+说明：RTX 50 系（Blackwell / sm\_120）必须用 cu128 轮子；40 系及以下可换成 cu121。装完执行
 
-├── patches\            部署期兼容补丁（装完环境各跑一次）
+/root/venvs/lipsync/bin/python -c "import torch;print(torch.\_\_version\_\_, torch.cuda.is\_available())"，必须输出 True。
 
-│   ├── patch\_tts\_pkg.py      语义编解码权重改走本地路径
+【步骤 4｜LatentSync 源码 + 权重】
 
-│   ├── patch\_gpt\_mask.py     修 transformers>=5 的 attention\_mask
+cd \<WORK> && git clone https://github.com/bytedance/LatentSync.git
 
-│   └── dl\_maskgct.sh         下载 semantic\_codec 权重
+/root/venvs/lipsync/bin/pip install -r \<WORK>/LatentSync/requirements.txt
 
-├── dev\                开发期一次性脚本（扫素材、试音色、拆前端等，运行不需要）
+/root/venvs/lipsync/bin/pip install edge-tts flask
 
-└── server.log          运行日志（已在 .gitignore 中）
-```
+然后下载 1.5 权重到 \<WORK>/LatentSync/checkpoints/：
 
+&#x20; export HF\_ENDPOINT=https://hf-mirror.com   # 国内加速，海外可去掉
 
+&#x20; huggingface-cli download ByteDance/LatentSync-1.5 latentsync\_unet.pt --local-dir \<WORK>/LatentSync/checkpoints
 
-***
+&#x20; huggingface-cli download ByteDance/LatentSync-1.5 whisper/tiny.pt    --local-dir \<WORK>/LatentSync/checkpoints
 
-## 五、关联项目：地址与放置路径
+&#x20; \# auxiliary/models/buffalo\_l 下 5 个 onnx（1k3d68 / 2d106det / det\_10g / genderage / w600k\_r50）也要下到
 
-只依赖两个模型项目，**源码和权重都不进本仓库**，各自放到上表位置；代码里按这些路径读取。
+&#x20; \# \<WORK>/LatentSync/checkpoints/auxiliary/models/buffalo\_l/
 
-### 1. LatentSync（对口型）
+校验：latentsync\_unet.pt ≈4.8GB，whisper/tiny.pt ≈73MB，buffalo\_l 里 5 个文件齐全。
 
+【步骤 5｜配音环境（venv: tts）+ IndexTTS-2】
 
-
-| 项     | 内容                                                                                                                    |
-| ----- | --------------------------------------------------------------------------------------------------------------------- |
-| 源码地址  | `https://github.com/bytedance/LatentSync`                                                                             |
-| 权重地址  | `https://huggingface.co/ByteDance/LatentSync-1.5`                                                                     |
-| 源码放这里 | `../LatentSync`                                                                                                       |
-| 权重放这里 | `../LatentSync/checkpoints/`                                                                                          |
-| 谁读它   | `app.py` 的 `REPO`；`../LatentSync/run.sh` 里的 `REPO`；推理参数 `--inference_ckpt_path checkpoints/latentsync_unet.pt`（相对仓库根） |
-| 体积    | 源码约 200MB；权重 4.8GB + 73MB + 326MB                                                                                     |
-
-`checkpoints` 正确结构：
-
-
-
-```
-LatentSync/checkpoints/
-
-├── latentsync\_unet.pt          4.8GB
-
-├── whisper/tiny.pt             73MB
-
-└── auxiliary/models/buffalo\_l/  1k3d68.onnx 2d106det.onnx det\_10g.onnx genderage.onnx w600k\_r50.onnx
-```
-
-> 用 1.5（256 分辨率）而不是 1.6：1.6 显存需求明显更高，16GB 卡上 1.5 更稳、出片更快。
-
-### 2. IndexTTS-2（配音 / 克隆）
-
-
-
-| 项      | 内容                                                                                |
-| ------ | --------------------------------------------------------------------------------- |
-| 源码地址   | `https://github.com/index-tts/index-tts`                                          |
-| 权重地址   | `https://huggingface.co/IndexTeam/IndexTTS-2`                                     |
-| 源码放哪   | 不进项目目录，`pip install -e .` 装进 WSL 的 venv                                           |
-| 权重放这里  | `../models/IndexTTS-2`（约 5.7GB）                                                   |
-| 附加权重 1 | `facebook/w2v-bert-2.0` → `../models/hf_cache`（HF 缓存目录，2.9GB）                     |
-| 附加权重 2 | MaskGCT 语义编解码 → `../models/IndexTTS-2/auxiliary/semantic_codec_model.safetensors` |
-| 谁读它    | `tts_daemon.py` 的 `INDEXTTS_MODEL_DIR`、`HF_HOME`、环境变量 `MASKGCT_SEMANTIC_CODEC`    |
-| 体积     | 权重 5.7GB + 缓存 2.9GB                                                               |
-
-### 3. 其它必需组件
-
-
-
-| 组件                     | 地址                                                 | 放这里                                           | 体积      |
-| ---------------------- | -------------------------------------------------- | --------------------------------------------- | ------- |
-| SD VAE `sd-vae-ft-mse` | `https://huggingface.co/stabilityai/sd-vae-ft-mse` | `../models/sd-vae-ft-mse`（被 `SD_VAE_PATH` 读取） | 320MB   |
-| ffmpeg（**Windows 版**）  | `https://www.gyan.dev/ffmpeg/builds/`              | 任意位置，绝对路径填进 `WIN_FFMPEG`（录制走它）                | 约 100MB |
-| 运行时环境                  | —                                                  | WSL 内 `/root/venvs/lipsync`、`/root/venvs/tts` | 各约 8GB  |
-| 数据目录                   | —                                                  | `../ui_data`（被 `APP_DIR` 读取，自动创建）             | 随生成累积   |
-
-### 路径常量对照表（`app.py` 开头）
-
-改位置时只改这几个常量即可，其余代码不用动：
-
-
-
-| 常量           | 指向                   | 默认值（相对工作目录）                      |
-| ------------ | -------------------- | -------------------------------- |
-| `APP_DIR`    | 上传 / 输出 / 录制 / 音色库   | `../ui_data`                     |
-| `REPO`       | LatentSync 源码根       | `../LatentSync`                  |
-| `PY`         | 对口型 venv 解释器         | `/root/venvs/lipsync/bin/python` |
-| `TTS_PY`     | 配音 venv 解释器          | `/root/venvs/tts/bin/python`     |
-| `TTS_SCRIPT` | 克隆合成入口               | `./tts_daemon.py`                |
-| `WIN_FFMPEG` | Windows 版 ffmpeg.exe | 自定绝对路径                           |
-
-> WSL 里访问 Windows 磁盘的写法是 
->
-> `/mnt/<盘符>/<路径>`
->
-> ，例如工作目录在某个盘时，
->
-> `APP_DIR`
->
->  就是 
->
-> `/mnt/<盘符>/.../ui_data`
->
-> 。本项目把工作目录视为 “项目上一级”，所以只要保持上面第三节的相对关系，换盘符不用改代码。
-
-
-
-***
-
-## 六、部署方式
-
-### 0. 前置
-
-
-
-* 系统与硬件满足第一节
-
-* WSL2 + Ubuntu 22.04（`wsl --install -d Ubuntu-22.04`），WSL 内 `nvidia-smi` 有输出
-
-* 磁盘预留 40GB 以上（模型 + 环境）
-
-### 1. 装对口型环境（venv: lipsync）
-
-
-
-```
-\# WSL 内，root 执行；先 cd 到工作目录
-
-apt -y install python3.10 python3.10-venv libgl1 libglib2.0-0
-
-python3.10 -m venv /root/venvs/lipsync
-
-source /root/venvs/lipsync/bin/activate
-
-pip install -U pip
-
-\# RTX 50 系（Blackwell / sm\_120）必须用 cu128 轮子；40 系及以下用 cu121 也可以
-
-pip install torch==2.8.0 torchvision==0.23.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
-
-cd LatentSync && pip install -r requirements.txt
-
-pip install edge-tts flask          # 言影额外依赖：配音 + 网页
-```
-
-### 2. 下载对口型权重
-
-
-
-```
-cd LatentSync
-
-export HF\_ENDPOINT=https://hf-mirror.com     # 国内建议；海外可去掉
-
-huggingface-cli download ByteDance/LatentSync-1.5 latentsync\_unet.pt --local-dir checkpoints
-
-huggingface-cli download ByteDance/LatentSync-1.5 whisper/tiny.pt    --local-dir checkpoints
-
-\# auxiliary/models/buffalo\_l 下的 5 个 onnx 一并下到 checkpoints/auxiliary/models/buffalo\_l/
-```
-
-### 3. 装克隆配音环境（venv: tts）
-
-
-
-```
 python3.10 -m venv /root/venvs/tts
 
-source /root/venvs/tts/bin/activate
+/root/venvs/tts/bin/pip install -U pip
 
-pip install -U pip
-
-pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+/root/venvs/tts/bin/pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
 
 git clone https://github.com/index-tts/index-tts /root/src/indextts
 
-cd /root/src/indextts && pip install -r requirements.txt && pip install -e .
+/root/venvs/tts/bin/pip install -r /root/src/indextts/requirements.txt
+
+cd /root/src/indextts && /root/venvs/tts/bin/pip install -e .
+
+权重（放到 \<WORK>/models/ 下）：
+
+&#x20; \- IndexTTS-2 主体：IndexTeam/IndexTTS-2 → \<WORK>/models/IndexTTS-2（约 5.7GB）
+
+&#x20; \- facebook/w2v-bert-2.0 → \<WORK>/models/hf\_cache（HF 缓存目录，约 2.9GB；用 HF\_HOME 指过去再下）
+
+&#x20; \- MaskGCT 语义编解码 semantic\_codec\_model.safetensors → \<WORK>/models/IndexTTS-2/auxiliary/
+
+&#x20; \- 声码器 VAE：stabilityai/sd-vae-ft-mse → \<WORK>/models/sd-vae-ft-mse（约 320MB）
+
+【步骤 6｜打两处兼容补丁（一次性）】
+
+python \<WORK>/yanying/patches/patch\_tts\_pkg.py    # 让语义编解码权重走本地路径
+
+python \<WORK>/yanying/patches/patch\_gpt\_mask.py   # 修 transformers>=5 的 attention\_mask
+
+两个脚本都必须返回成功；报错就把输出贴上来说明。
+
+【步骤 7｜Windows 版 ffmpeg】
+
+录制素材要用 Windows 端 ffmpeg（WSL 里的 ffmpeg 抓不到摄像头）。下载 https://www.gyan.dev/ffmpeg/builds/ 的 release 完整包，解压后确认 ffmpeg.exe 可用，把它的 WSL 路径设为环境变量 WIN\_FFMPEG，例如 /mnt/d/tools/ffmpeg/bin/ffmpeg.exe。
+
+校验：ls -l "\$WIN\_FFMPEG" 能看到文件；如果跳过这步，页面的「摄像头录制」会报找不到 ffmpeg，上传本地文件仍然可用。
+
+【步骤 8｜启动并自检】
+
+wsl -d Ubuntu-22.04 -u root -- bash /mnt/<盘符>/\<WORK>/yanying/serve.sh   # 或双击 yanying/启动.bat
+
+自检三项，全部要通过：
+
+&#x20; 1\) curl -o /dev/null -w "%{http\_code}" http://127.0.0.1:7860/            → 200
+
+&#x20; 2\) curl -s http://127.0.0.1:7860/api/voices | head -c 200                → 返回 {"voices":\[...]}
+
+&#x20; 3\) 页面标题包含「言影 · 本地数字人口播台」
+
+失败就看 \<WORK>/yanying/server.log 最后 30 行。
+
+【步骤 9｜汇报】
+
+告诉我：\<WORK> 的实际路径、显存/驱动版本、三个自检结果、以及 models/ 与 LatentSync/checkpoints/ 的占用大小。如果任何一步装不上，说明卡在哪一步、报什么错、你试过什么，不要假装成功。
+
+【禁止事项】
+
+\- 不要改动 yanying 与 LatentSync / models / ui\_data 的相对位置，代码是按「上一级目录」推导路径的。
+
+\- 不要把模型权重提交进 git，也不要顺手 git push。
+
+\- 不要把 sensitive 的绝对路径写进代码或 README，本机路径只在本地环境变量里用。
 ```
 
-权重按第五节放好后，跑两处兼容补丁（脚本在 `patches/` 内）：
-
-
-
-```
-python yanying/patches/patch\_tts\_pkg.py   # 语义编解码改走本地权重
-
-python yanying/patches/patch\_gpt\_mask.py  # 修 transformers>=5 的 attention\_mask
-```
-
-手跑克隆时要带的环境变量（`tts_daemon.py` 一次性调用已内置）：
-
-
-
-```
-export INDEXTTS\_MODEL\_DIR=<工作目录>/models/IndexTTS-2
-
-export MASKGCT\_SEMANTIC\_CODEC=<工作目录>/models/IndexTTS-2/auxiliary/semantic\_codec\_model.safetensors
-
-export HF\_HOME=<工作目录>/models/hf\_cache
-```
-
-### 4. 启动
-
-`serve.sh` 会 `cd` 到自身所在目录再拉后端，所以整个 `yanying` 目录搬到哪都能用：
-
-
-
-* 双击 `启动.bat`（推荐，会探端口、必要时拉服务、再开浏览器）
-
-* 或 `powershell -File 启动.ps1`
-
-* 或 WSL 内：`bash serve.sh`
-
-* 关闭：WSL 内 `pkill -f app.py`
-
-* 日志：`server.log`
+装完后打开 `http://127.0.0.1:7860/` 就能用。手动排查式安装请参考仓库的提交历史，早期版本 README 里有逐步命令。
 
 
 
 ***
 
-## 七、怎么用
+## 二、怎么用
 
 
 
@@ -350,9 +174,11 @@ export HF\_HOME=<工作目录>/models/hf\_cache
 
 3. 点「开始生成」，页面显示阶段（配音 → 生成口型视频 → 合并），完成后可直接播放、下载
 
-录制说明：**不走浏览器摄像头**，由服务端调 Windows 版 ffmpeg 直接采集（`-f dshow` 摄像头），所以内嵌浏览器不给权限也不影响。摄像头名称不是「Web Camera」时，设环境变量 `CAMERA_NAME` 后重启服务。
+人物长什么样、做什么动作完全取决于素材：想让人抬手、比心，得先有一段他抬手的视频；一张照片做不出动作。
 
 ### 数据目录
+
+生成过程中的素材与成片都在 `../ui_data/`：
 
 
 
@@ -384,21 +210,11 @@ export HF\_HOME=<工作目录>/models/hf\_cache
 .\lipsync.ps1 -Video "<视频绝对路径>" -Audio "<配音.wav>" -Out "<输出.mp4>"
 ```
 
-WSL 内直接跑上游脚本（这两个脚本随上游仓库放在 LatentSync 里）：
-
-
-
-```
-bash LatentSync/run.sh <视频> <音频> \[输出.mp4]
-
-bash LatentSync/t2v.sh  <视频> <文案> \[音色] \[输出] \[语速]
-```
-
 
 
 ***
 
-## 八、音色
+## 三、音色
 
 内置 13 个（edge-tts，需联网）：晓晓、晓伊、云希、云扬、云健、云夏、东北话小北、陕西话小妮、粤语曉曼 / 雲龍、台湾腔曉臻 / 雲哲、英文 Aria。增删改 `app.py` 里的 `VOICES` 列表。
 
@@ -408,7 +224,7 @@ bash LatentSync/t2v.sh  <视频> <文案> \[音色] \[输出] \[语速]
 
 ***
 
-## 九、性能与参数
+## 四、性能与参数
 
 参考耗时（16GB 显存单卡、`--inference_steps 20`、deepcache 开启）：
 
@@ -420,7 +236,7 @@ bash LatentSync/t2v.sh  <视频> <文案> \[音色] \[输出] \[语速]
 | 10 秒视频  | 约 126 秒 |
 | 13 秒视频  | 约 197 秒 |
 
-克隆配音每次多约 50 秒模型加载（一次性进程的代价，换来显存不被长期占用）；显存不足退回 CPU 时这步会慢到 100 秒上下。
+克隆配音每次多约 50 秒模型加载（一次性进程的代价，换来显存不被长期占用）。
 
 对口型参数在 `LatentSync/run.sh`（网页调用的是等价命令行）：
 
@@ -431,38 +247,3 @@ bash LatentSync/t2v.sh  <视频> <文案> \[音色] \[输出] \[语速]
 * `--guidance_scale 1.5`：调大更贴音频但易抖，建议 1.0\~3.0
 
 * `--enable_deepcache`：默认开启，约提速 2 倍
-
-
-
-***
-
-## 十、排错
-
-
-
-| 现象                    | 原因 / 处理                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `CUDA out of memory`  | 先看是不是浏览器在播视频（能吃掉 9GB 显存），关掉再跑；仍不够加 `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`，或降 `--inference_steps` |
-| 报 `Exec format error` | WSL 的 binfmt 互操作丢了，`serve.sh` 已内置修复，重跑启动脚本即可                                                                 |
-| 页面 500 或空白            | `index.html` 必须和 `app.py` 同目录，不可单独移动                                                                         |
-| 报找不到 LatentSync / 权重  | 目录没保持第三节的相对关系，或 `app.py` 里的 `REPO`、`APP_DIR` 没改                                                              |
-| 生成失败「视频里没检测到人脸」       | 素材脸太小、被遮挡或侧脸过多，换素材或重录                                                                                        |
-| 网页打不开 7860            | `pkill -f app.py` 后重新启动，看 `server.log` 尾部                                                                    |
-| 内置音色没声音               | edge-tts 需要联网，检查网络后重试；离线只能用克隆音色                                                                              |
-| 摄像头录制失败               | 设备被微信 / 腾讯会议占用，关掉再试                                                                                          |
-| 装 torch 时报找不到匹配版本     | 显卡是 50 系就必须用 cu128 轮子；其余可用 cu121                                                                             |
-| 成片结尾定格                | 配音比视频长时会重复最后一帧补齐，属正常行为                                                                                       |
-
-
-
-***
-
-## 十一、已知限制
-
-
-
-* 输出分辨率跟随原素材；嘴部按 256×256 人脸区域重绘再贴回，贴近看会略软。想要更清晰，先用高清素材，或把 `--inference_steps` 调高。
-
-* 无法生成动作和表情，只能沿用原素材。
-
-* 16GB 级单卡下克隆配音与对口型不能同时常驻，所以配音引擎采用 “用完即退” 的一次性进程。
