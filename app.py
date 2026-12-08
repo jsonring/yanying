@@ -13,20 +13,24 @@ import uuid
 
 from flask import Flask, jsonify, request, send_from_directory
 
-APP_DIR = "/mnt/f/Aigc/ui_data"
+HERE = os.path.dirname(os.path.abspath(__file__))        # .../yanying
+BASE = os.path.dirname(HERE)                             # 工作目录：LatentSync / models / ui_data 都在这级
+MODELS = os.environ.get("MODELS_DIR", os.path.join(BASE, "models"))
+
+APP_DIR = os.environ.get("YANYING_DATA", os.path.join(BASE, "ui_data"))
 UP_DIR = os.path.join(APP_DIR, "uploads")
 OUT_DIR = os.path.join(APP_DIR, "outputs")
 REC_DIR = os.path.join(APP_DIR, "recs")
 VOICE_DIR = os.path.join(APP_DIR, "voices")
 VOICE_TMP = os.path.join(APP_DIR, "voice_tmp")
-REPO = "/mnt/f/Aigc/LatentSync"
-PY = "/root/venvs/lipsync/bin/python"
-WIN_CMD = "/mnt/c/Windows/System32/cmd.exe"
+REPO = os.environ.get("LATENTSYNC_REPO", os.path.join(BASE, "LatentSync"))
+PY = os.environ.get("LIPSYNC_PY", "/root/venvs/lipsync/bin/python")
+WIN_CMD = os.environ.get("WIN_CMD", "/mnt/c/Windows/System32/cmd.exe")
 WIN_FFMPEG = os.environ.get("WIN_FFMPEG", "/mnt/d/ffmpeg/bin/ffmpeg.exe")
 CAMERA_NAME = os.environ.get("CAMERA_NAME", "Web Camera")
 MIC_NAME = os.environ.get("MIC_NAME", "麦克风 (Web Camera)")
-TTS_PY = "/root/venvs/tts/bin/python"
-TTS_SCRIPT = "/mnt/f/Aigc/yanying/tts_daemon.py"
+TTS_PY = os.environ.get("TTS_PY", "/root/venvs/tts/bin/python")
+TTS_SCRIPT = os.path.join(HERE, "tts_daemon.py")
 TTS_URL = "http://127.0.0.1:7861"
 CHROME_WIN = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 HOME_URL = "http://127.0.0.1:7860/"
@@ -260,10 +264,10 @@ def synth_clone(text, ref, out):
     env = dict(os.environ)
     env.update({
         "HF_ENDPOINT": "https://hf-mirror.com",
-        "HF_HOME": "/mnt/f/Aigc/models/hf_cache",
+        "HF_HOME": os.path.join(MODELS, "hf_cache"),
         "HF_HUB_DISABLE_XET": "1",
-        "MASKGCT_SEMANTIC_CODEC": "/mnt/f/Aigc/models/IndexTTS-2/auxiliary/semantic_codec_model.safetensors",
-        "INDEXTTS_MODEL_DIR": "/mnt/f/Aigc/models/IndexTTS-2",
+        "MASKGCT_SEMANTIC_CODEC": os.path.join(MODELS, "IndexTTS-2", "auxiliary", "semantic_codec_model.safetensors"),
+        "INDEXTTS_MODEL_DIR": os.path.join(MODELS, "IndexTTS-2"),
     })
     logp = os.path.join(APP_DIR, "tts_synth.log")
     with open(logp, "a", encoding="utf-8") as log:
@@ -350,7 +354,7 @@ def worker(job_id):
         job["progress"] = 15
 
         env = dict(os.environ, HF_ENDPOINT="https://huggingface.co",
-                   SD_VAE_PATH="/mnt/f/Aigc/models/sd-vae-ft-mse")
+                   SD_VAE_PATH=os.path.join(MODELS, "sd-vae-ft-mse"))
         proc = subprocess.Popen(
             [PY, "-m", "scripts.inference",
              "--unet_config_path", "configs/unet/stage2.yaml",

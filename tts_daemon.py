@@ -15,7 +15,9 @@ import threading
 import time
 import traceback
 
-MODEL_DIR = os.environ.get("INDEXTTS_MODEL_DIR", "/mnt/f/Aigc/models/IndexTTS-2")
+HERE = os.path.dirname(os.path.abspath(__file__))
+BASE = os.path.dirname(HERE)          # 工作目录（与 yanying 同级）
+MODEL_DIR = os.environ.get("INDEXTTS_MODEL_DIR", os.path.join(BASE, "models", "IndexTTS-2"))
 IDLE_UNLOAD = int(os.environ.get("IDLE_UNLOAD", "300"))
 
 from flask import Flask, jsonify, request

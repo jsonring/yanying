@@ -19,5 +19,9 @@ $a = @($Video, $Text, $Voice)
 if ($Out) { $a += $Out }
 $a += $Rate
 $env:WSL_UTF8 = 1
-wsl -d Ubuntu-22.04 -u root -- bash /mnt/f/Aigc/LatentSync/t2v.sh @a
+# LatentSync 与本项目同级，按脚本自身位置推导，换盘符不用改
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repo = Split-Path -Parent $here
+$wslRepo = "/mnt/$($repo.Substring(0,1).ToLower())" + ($repo.Substring(2) -replace '\\', '/')
+wsl -d Ubuntu-22.04 -u root -- bash "$wslRepo/LatentSync/t2v.sh" @a
 if ($LASTEXITCODE -ne 0) { Write-Host "失败，退出码 $LASTEXITCODE" -ForegroundColor Red }
